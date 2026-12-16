@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vařečka">
+<title>Vařečka</title>
+<meta name="description" content="Rodinný plánovač obědů na týden v češtině. Navrhne tři až čtyři jídla, každé na dva dny, z vestavěného zásobníku receptů české, italské, maďarské, asijské, mexické a řecké kuchyně, a sestaví z nich nákupní seznam se zaškrtáváním. Jídla jde měnit, označit jako oblíbená nebo vynechat a přidávat vlastní recepty. Připomíná aplikaci na jídelníček a nákupní seznam v jednom.">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<meta name="theme-color" content="#c8361d">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf3,#1a1512);--card:light-dark(#fff,#262019);--ink:light-dark(#1d1a17,#f5ede3);--mute:light-dark(#6b6157,#b5a898);--red:#c8361d;--redink:light-dark(#b02f18,#ff8a6e);--mus:#f2b631;--line:light-dark(#eadfd2,#3a3128);--chip:light-dark(#fbeee0,#33291f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+header h1{margin:0;font-size:36px;line-height:1.05;font-weight:700}
+header p{margin:6px 0 0;opacity:.9}
+#sync{font-size:13px;opacity:.85;margin-top:4px}
+header .wrap{position:relative}.gear{position:absolute;right:16px;top:4px;color:#fff;font-size:14px;text-decoration:underline;padding:8px 0}
+</style>
+<header><div class="wrap"><a class="gear" href="#nastaveni">Nastavení</a><h1>Vařečka</h1><p id="weeklbl">Obědy na týden, každé jídlo na dva dny</p><div id="sync">Načítám…</div></div></header>
+
+<style>
+main{padding-top:18px}
+.view{display:none}.view.on{display:block}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:10px 6px;min-height:44px;font-weight:500;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
+.big{width:100%;border:0;background:var(--mus);color:#1d1a17;font-weight:700;font-size:18px;border-radius:14px;padding:14px;min-height:52px}
+.big:disabled{opacity:.5}
+.meal{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:12px;display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 14px}
+.day{grid-row:span 3;background:var(--red);color:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:15px;line-height:1.2;padding:6px}
+.meal h3{margin:0;font-size:20px;line-height:1.2}
+.cz{font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn{border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:8px 14px;min-height:44px;font-weight:500}
+.empty{text-align:center;padding:30px 10px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute);margin:14px 2px}
+.meal .pic{grid-column:1/-1;margin:-16px -16px 8px;border-radius:16px 16px 0 0;overflow:hidden;height:110px}
+.pic svg{width:100%;height:100%;display:block}
+.link{border:0;background:none;color:var(--redink);font-weight:500;min-height:44px;width:100%;text-decoration:underline}
+.deck{position:relative;margin-top:4px}
+.dhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:500}
+.slots{display:flex;gap:6px}.slots i{width:28px;height:8px;border-radius:4px;background:var(--line)}.slots i.on{background:var(--red)}
+#card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:0 10px 30px #0002;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .25s}
+#card .pic{height:220px}
+#card .body{padding:16px 18px 18px}
+#card h3{margin:0 0 4px;font-size:26px;line-height:1.1}
+#card .ing{color:var(--mute);font-size:14px;margin-top:8px}
+.stamp{position:absolute;top:22px;padding:6px 14px;border:4px solid;border-radius:10px;font-weight:700;font-size:26px;opacity:0;pointer-events:none;background:#fffd}
+.stamp.yes{left:18px;color:#1f8a4c;transform:rotate(-12deg)}.stamp.no{right:18px;color:var(--red);transform:rotate(12deg)}
+.choice{display:flex;justify-content:center;gap:28px;margin:18px 0 6px}
+.choice button{width:72px;height:72px;border-radius:50%;border:0;font-size:30px;font-weight:700;box-shadow:0 4px 14px #0003}
+.choice .no{background:var(--card);color:var(--red)}.choice .yes{background:var(--red);color:#fff}
+.hint{text-align:center;font-size:13px;color:var(--mute)}
+.nt{font-size:14px;font-style:italic;color:var(--redink);margin-top:6px}
+.nl{display:block;font-size:14px;color:var(--mute);margin-top:4px}
+#note{width:100%;min-height:90px;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:16px;margin:6px 0 4px}
+#v-nastaveni input{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px;margin:4px 0 12px}
+#v-nastaveni label{font-size:14px;color:var(--mute)}
+#share{word-break:break-all;background:var(--chip);border-radius:10px;padding:10px;font-size:13px}
+</style>
+<main class="wrap">
+<section class="view" id="v-tyden">
+  <div class="seg" id="modes"><button data-m="7" type="button">Celý týden · 4 jídla</button><button data-m="5" type="button">Po–Pá · 3 jídla</button></div>
+  <div id="deck"></div>
+  <div id="start"><button class="big" id="gen" type="button" disabled>Vybrat jídla na týden</button><button class="link" id="rnd" type="button">nebo rovnou náhodně</button></div>
+  <div id="meals"></div>
+  <p class="note">Tip na iPhonu: v Safari klepni na Sdílet → Přidat na plochu a máš to jako aplikaci.</p>
+</section>
+
+<style>
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.bar .prog{flex:1;font-weight:500}
+.add{display:flex;gap:8px;margin-bottom:6px}
+.add input{flex:1;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
+.grp h4{margin:18px 0 6px;font-size:14px;color:var(--redink);font-weight:700}
+.it{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 12px;margin-top:6px;min-height:48px}
+.it input{width:24px;height:24px;accent-color:var(--red);flex:none}
+.it label{flex:1;display:flex;gap:8px;justify-content:space-between;align-items:center;cursor:pointer;padding:6px 0}
+.it .q{color:var(--mute);white-space:nowrap;font-size:15px}
+.it.done label{text-decoration:line-through;color:var(--mute)}
+.it .x{border:0;background:none;color:var(--mute);font-size:20px;width:36px;height:36px}
+.from{font-size:12px;color:var(--mute);display:block;text-decoration:none}
+</style>
+<section class="view" id="v-nakup">
+  <div class="seg" id="meat" aria-label="Kolik masa"><button data-meat="0.5" type="button">Masa ½</button><button data-meat="0.75" type="button">¾</button><button data-meat="1" type="button">Masa celé</button></div>
+  <div class="bar"><span class="prog" id="prog"></span><button class="btn" id="copy" type="button">Kopírovat seznam</button></div>
+  <form class="add" id="addf"><input id="newitem" placeholder="Přidat vlastní položku…" autocomplete="off"><button class="btn" type="submit">Přidat</button></form>
+  <div id="shop"></div>
+</section>
+
+<style>
+.srch{width:100%;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;font-size:16px;min-height:44px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rc{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:8px 0}
+.rc .n{flex:1;cursor:pointer;padding:4px 0}
+.rc .n b{font-weight:500;display:block}
+.rc.ban .n b{text-decoration:line-through;color:var(--mute)}
+.ic{border:0;background:none;min-width:44px;min-height:44px;border-radius:10px;font-size:13px;color:var(--mute)}
+.ic.on{color:var(--redink);font-weight:700}
+details.own{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:6px}
+details.own summary{font-weight:700;cursor:pointer;min-height:28px}
+.own label{display:block;font-size:14px;margin-top:10px;color:var(--mute)}
+.own input,.own textarea,.own select{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:16px;margin-top:4px}
+.own textarea{min-height:130px}
+</style>
+<section class="view" id="v-recepty">
+  <details class="own"><summary>+ Přidat vlastní recept</summary>
+    <form id="ownf">
+      <label>Název<input id="own-name" required placeholder="např. Babiččin guláš"></label>
+      <label>Kuchyně<select id="own-cz"></select></label>
+      <label>Suroviny – jedna na řádek, množství na konec<textarea id="own-ing" placeholder="kuřecí prsa 800 g&#10;cibule 2 ks&#10;smetana 250 ml&#10;rýže 500 g"></textarea></label>
+      <button class="big" type="submit" style="margin-top:12px">Uložit recept</button>
+    </form>
+  </details>
+  <input class="srch" id="q" type="search" placeholder="Hledat recept…" autocomplete="off">
+  <div class="chips" id="cfil"></div>
+  <div id="rlist"></div>
+  <p class="note">♥ = vybírat častěji · Vynechat = nikdy nenavrhovat · klepnutím na recept přidáš poznámku. Recepty jdou upravovat i přímo v Google tabulce.</p>
+</section>
+<section class="view" id="v-nastaveni">
+  <h2 style="margin:0 0 6px">Sdílení přes Google tabulku</h2>
+  <p class="note" style="margin-top:0">Vlož adresu webové aplikace z Apps Scriptu a klíč (postup je v návodu). Pak pošli odkaz níž manželce – otevře ho v Safari a přidá si Vařečku na plochu.</p>
+  <form id="setf"><label for="api">Adresa (končí na /exec)</label><input id="api" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"><label for="apikey">Klíč</label><input id="apikey" autocomplete="off"><button class="big" type="submit">Uložit a připojit</button></form>
+  <h3 style="margin:22px 0 6px;font-size:16px">Odkaz pro druhý telefon</h3><div id="share"></div><button class="btn" id="copylink" type="button" style="margin-top:8px">Kopírovat odkaz</button>
+  <p class="note"><a href="#tyden" style="color:var(--redink)">Zpět na týden</a></p>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav a{flex:1;text-align:center;padding:10px 4px 12px;color:var(--mute);text-decoration:none;font-weight:500;font-size:15px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav a svg{width:24px;height:24px}
+nav a.on{color:var(--redink)}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.on{display:flex}
+.sheet>div{background:var(--card);width:100%;max-width:640px;max-height:80vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:26px;line-height:1.1}
+.sheet ul{padding:0;list-style:none;margin:14px 0}
+.sheet li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:9px 0}
+.sheet li span:last-child{color:var(--mute);white-space:nowrap}
+</style>
+<nav>
+  <a href="#tyden" data-v="tyden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Týden</a>
+  <a href="#nakup" data-v="nakup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>Nákup</a>
+  <a href="#recepty" data-v="recepty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h6M9 12h6"/></svg>Recepty</a>
+</nav>
+<div class="sheet" id="sheet"><div id="sheetc"></div></div>
+
+<script>
+{
+const RAW=[
+["kure-paprika","Kuře na paprice s těstovinami","Česko","kuřecí stehenní řízky:1200:g:m|cibule:2:ks:z|smetana na vaření:500:ml:l|těstoviny:800:g:p|sladká paprika mletá:3:lžíce:s|hladká mouka:2:lžíce:s",1],
+["kure-smetana","Kuře na smetaně s rýží","Česko","kuřecí prsa:1000:g:m|cibule:2:ks:z|mrkev:2:ks:z|smetana ke šlehání:500:ml:l|rýže:500:g:p|hladká mouka:2:lžíce:s",1],
+["dusene-veprove","Dušené vepřové s rýží","Česko","vepřová plec:1200:g:m|cibule:3:ks:z|rýže:500:g:p|kmín:1:lžíce:s",1],
+["falesna-svickova","Falešná svíčková s knedlíkem","Česko","vepřová kýta:1000:g:m|mrkev:4:ks:z|petržel kořen:2:ks:z|celer:1:ks:z|cibule:2:ks:z|smetana ke šlehání:500:ml:l|houskový knedlík:2:ks:p|brusinky:1:sklenice:t|citron:1:ks:z",1],
+["kulicky-cuketa","Masové kuličky s cuketou v rajčatech","Česko","mleté maso:800:g:m|cuketa:2:ks:z|vejce:1:ks:l|strouhanka:50:g:p|drcená rajčata:2:plechovky:t|brambory:1500:g:z|česnek:3:stroužky:z",1],
+["grilovane-kure","Grilované kuřecí plátky s bramborem a salátem","Česko","kuřecí prsa:1000:g:m|brambory:1500:g:z|okurka salátová:1:ks:z|rajčata:4:ks:z|koření na kuře:1:lžíce:s",1],
+["kure-kari","Kuře na kari s rýží","Asie","kuřecí prsa:1000:g:m|cibule:2:ks:z|kokosové mléko:2:plechovky:t|rýže:500:g:p|kari koření:2:lžíce:s|česnek:3:stroužky:z",1],
+["bolognese","Špagety bolognese","Itálie","mleté hovězí:700:g:m|drcená rajčata:2:plechovky:t|cibule:1:ks:z|mrkev:2:ks:z|česnek:3:stroužky:z|špagety:1000:g:p|parmazán:100:g:l",1],
+["rizoto","Kuřecí rizoto se zeleninou","Itálie","kuřecí prsa:700:g:m|rýže arborio:500:g:p|hrášek mražený:300:g:z|mrkev:2:ks:z|cibule:1:ks:z|parmazán:100:g:l|bujón:2:ks:s",1],
+["vepro-knedlo","Vepřo knedlo zelo","Česko","vepřová plec:1200:g:m|kysané zelí:1000:g:z|houskový knedlík:2:ks:p|cibule:2:ks:z|kmín:1:lžíce:s",0],
+["pecene-kure","Pečené kuře s bramborem","Česko","kuře celé:1600:g:m|brambory:1500:g:z|máslo:100:g:l|kmín:1:lžíce:s",0],
+["cocka","Čočka na kyselo s vejcem a okurkou","Česko","čočka:500:g:t|vejce:8:ks:l|kyselé okurky:1:sklenice:t|cibule:2:ks:z|chléb:1:ks:p|ocet:2:lžíce:s",0],
+["rizek","Kuřecí řízek s bramborovou kaší","Česko","kuřecí prsa:1000:g:m|vejce:3:ks:l|strouhanka:300:g:p|brambory:1500:g:z|mléko:300:ml:l|máslo:100:g:l|hladká mouka:100:g:s",0],
+["rajska","Rajská omáčka s hovězím a knedlíkem","Česko","hovězí kližka:1000:g:m|rajčatový protlak:3:ks:t|mrkev:2:ks:z|cibule:2:ks:z|houskový knedlík:2:ks:p|cukr:3:lžíce:s",0],
+["gulas","Hovězí guláš s chlebem","Česko","hovězí kližka:1200:g:m|cibule:5:ks:z|rajčatový protlak:1:ks:t|chléb:1:ks:p|sladká paprika mletá:3:lžíce:s|kmín:1:lžíce:s",0],
+["plnene-papriky","Plněné papriky v rajské omáčce","Česko","mleté maso:700:g:m|paprika:8:ks:z|rýže:200:g:p|rajčatový protlak:2:ks:t|cibule:1:ks:z|houskový knedlík:2:ks:p|vejce:1:ks:l",0],
+["sunkofleky","Šunkofleky se salátem","Česko","šunka:400:g:m|kolínka:800:g:p|vejce:5:ks:l|zakysaná smetana:2:ks:l|eidam:150:g:l|okurka salátová:1:ks:z",0],
+["kure-polevka","Kuřecí vývar s nudlemi a masem","Česko","kuře celé:1500:g:m|mrkev:4:ks:z|petržel kořen:2:ks:z|celer:1:ks:z|cibule:1:ks:z|polévkové nudle:250:g:p",0],
+["carbonara","Špagety carbonara","Itálie","slanina:400:g:m|vejce:6:ks:l|parmazán:150:g:l|špagety:1000:g:p|česnek:2:stroužky:z",0],
+["lasagne","Lasagne","Itálie","mleté maso:800:g:m|lasagne pláty:1:bal:p|drcená rajčata:2:plechovky:t|mléko:1000:ml:l|máslo:80:g:l|mozzarella:250:g:l|cibule:1:ks:z|hladká mouka:80:g:s",0],
+["penne-spenat","Penne s kuřetem a špenátem","Itálie","kuřecí prsa:700:g:m|penne:1000:g:p|listový špenát mražený:450:g:z|smetana na vaření:400:ml:l|parmazán:100:g:l|česnek:3:stroužky:z",0],
+["gnocchi","Gnocchi v rajčatech s mozzarellou","Itálie","gnocchi:1000:g:p|drcená rajčata:2:plechovky:t|mozzarella:250:g:l|bazalka:1:ks:z|česnek:2:stroužky:z|šunka:200:g:m",0],
+["kure-cacciatore","Kuře po myslivecku s olivami","Itálie","kuřecí stehna:1500:g:m|drcená rajčata:2:plechovky:t|paprika:2:ks:z|cibule:2:ks:z|olivy:1:sklenice:t|ciabatta:2:ks:p",0],
+["tortellini","Tortellini se smetanovou omáčkou a šunkou","Itálie","tortellini:1000:g:p|šunka:300:g:m|smetana na vaření:400:ml:l|hrášek mražený:300:g:z|parmazán:80:g:l",0],
+["segedin","Segedínský guláš s knedlíkem","Maďarsko","vepřová plec:1000:g:m|kysané zelí:800:g:z|smetana ke šlehání:400:ml:l|cibule:2:ks:z|houskový knedlík:2:ks:p|sladká paprika mletá:2:lžíce:s",0],
+["leco","Lečo s klobásou a vejci","Maďarsko","klobása:500:g:m|paprika:8:ks:z|rajčata:6:ks:z|cibule:2:ks:z|vejce:4:ks:l|chléb:1:ks:p",0],
+["gulasovka","Gulášová polévka","Maďarsko","hovězí kližka:800:g:m|brambory:1000:g:z|cibule:3:ks:z|paprika:2:ks:z|chléb:1:ks:p|sladká paprika mletá:3:lžíce:s",0],
+["paprikas-brambory","Bramborový paprikáš s klobásou","Maďarsko","klobása:400:g:m|brambory:1500:g:z|cibule:2:ks:z|paprika:2:ks:z|zakysaná smetana:1:ks:l|sladká paprika mletá:2:lžíce:s",0],
+["porkolt","Kuřecí perkelt s haluškami","Maďarsko","kuřecí stehenní řízky:1200:g:m|cibule:3:ks:z|paprika:2:ks:z|zakysaná smetana:2:ks:l|halušky nebo noky:800:g:p|sladká paprika mletá:3:lžíce:s",0],
+["kung-pao","Kung pao kuře s rýží","Asie","kuřecí prsa:1000:g:m|arašídy:150:g:t|paprika:2:ks:z|pórek:1:ks:z|rýže:500:g:p|sójová omáčka:1:ks:t|chilli:1:ks:z",0],
+["smazena-ryze","Smažená rýže s kuřetem a vajíčkem","Asie","kuřecí prsa:600:g:m|rýže:600:g:p|vejce:4:ks:l|zeleninová směs mražená:450:g:z|jarní cibulka:1:svazek:z|sójová omáčka:1:ks:t",0],
+["teriyaki","Kuře teriyaki s rýží a brokolicí","Asie","kuřecí stehenní řízky:1000:g:m|teriyaki omáčka:1:ks:t|rýže:500:g:p|brokolice:1:ks:z|sezam:2:lžíce:s",0],
+["pad-thai","Pad thai s kuřetem","Asie","rýžové nudle:400:g:p|kuřecí prsa:600:g:m|vejce:4:ks:l|arašídy:100:g:t|klíčky:200:g:z|limetka:2:ks:z|sójová omáčka:1:ks:t|jarní cibulka:1:svazek:z",0],
+["sladkokysele","Vepřové na sladkokyselo s rýží","Asie","vepřová kýta:900:g:m|ananas:1:plechovka:t|paprika:2:ks:z|cibule:1:ks:z|rýže:500:g:p|kečup:4:lžíce:s|ocet:3:lžíce:s",0],
+["tikka","Kuřecí tikka masala s rýží","Indie","kuřecí prsa:1000:g:m|bílý jogurt:250:g:l|drcená rajčata:1:plechovka:t|smetana ke šlehání:250:ml:l|cibule:2:ks:z|rýže:500:g:p|garam masala:2:lžíce:s",0],
+["chilli","Chilli con carne s rýží","Mexiko","mleté hovězí:800:g:m|červené fazole:2:plechovky:t|kukuřice:1:plechovka:t|drcená rajčata:2:plechovky:t|cibule:2:ks:z|rýže:500:g:p|chilli koření:2:lžíce:s",0],
+["fajitas","Kuřecí fajitas v tortillách","Mexiko","kuřecí prsa:900:g:m|paprika:3:ks:z|cibule:2:ks:z|tortilly:2:bal:p|zakysaná smetana:2:ks:l|eidam:200:g:l|koření fajitas:1:ks:s",0],
+["enchiladas","Zapečené enchiladas s kuřetem a fazolemi","Mexiko","kuřecí prsa:700:g:m|tortilly:1:bal:p|černé fazole:1:plechovka:t|drcená rajčata:2:plechovky:t|eidam:250:g:l|cibule:1:ks:z|kukuřice:1:plechovka:t",0],
+["musaka","Musaka","Řecko","mleté maso:800:g:m|lilek:2:ks:z|brambory:1000:g:z|drcená rajčata:1:plechovka:t|mléko:600:ml:l|máslo:60:g:l|eidam:150:g:l|hladká mouka:60:g:s",0],
+["gyros","Kuřecí gyros s tzatziki a hranolky","Řecko","kuřecí stehenní řízky:1000:g:m|bílý jogurt:500:g:l|okurka salátová:1:ks:z|česnek:3:stroužky:z|pita chléb:1:bal:p|hranolky mražené:1500:g:z|koření gyros:1:ks:s",0],
+["citronove-kure","Řecké citronové kuře s bramborem","Řecko","kuřecí stehna:1600:g:m|brambory:1500:g:z|citron:2:ks:z|česnek:4:stroužky:z|oregano:1:lžíce:s",0],
+["giouvetsi","Řecké kritharaki s kuřetem","Řecko","kuřecí stehenní řízky:900:g:m|kritharaki nebo rýžové těstoviny:500:g:p|drcená rajčata:1:plechovka:t|cibule:1:ks:z|balkánský sýr:200:g:l",0],
+["paella","Paella s kuřetem a chorizem","Španělsko","kuřecí stehenní řízky:800:g:m|chorizo:200:g:m|rýže:500:g:p|hrášek mražený:300:g:z|paprika:2:ks:z|cibule:1:ks:z|kurkuma:1:lžíce:s",0],
+["ratatouille","Ratatouille s kuřecím masem a kuskusem","Francie","kuřecí prsa:800:g:m|cuketa:2:ks:z|lilek:1:ks:z|paprika:2:ks:z|drcená rajčata:1:plechovka:t|kuskus:500:g:p",0],
+["burgery","Domácí burgery s hranolky","Amerika","mleté hovězí:800:g:m|burgerové bulky:6:ks:p|plátkový sýr:1:bal:l|rajčata:3:ks:z|ledový salát:1:ks:z|hranolky mražené:1500:g:z",0],
+["mac-cheese","Zapečené těstoviny se sýrem a brokolicí","Amerika","kolínka:800:g:p|eidam:300:g:l|mléko:700:ml:l|brokolice:1:ks:z|šunka:250:g:m|máslo:50:g:l",0]
+];
+
+const CATS={m:"Maso a uzeniny",z:"Zelenina a ovoce",l:"Mléčné a vejce",p:"Přílohy a pečivo",t:"Konzervy a trvanlivé",s:"Koření a spíž – zkontroluj doma",o:"Ostatní"};
+const CUIS=["Česko","Itálie","Maďarsko","Asie","Mexiko","Řecko","Indie","Španělsko","Francie","Amerika","Jiná"];
+// kategorie surovin podle názvu (z vestavěných receptů), jinak odhad
+const CATMAP={};
+RAW.forEach(r=>r[3].split("|").forEach(x=>{const[n,,,c]=x.split(":");CATMAP[n.toLowerCase()]=c}));
+function guessCat(n){n=n.toLowerCase();if(CATMAP[n])return CATMAP[n];
+  if(/maso|kuř|vepř|hověz|slanin|šunk|klobás|párk|salám|krůt|mlet/.test(n))return"m";
+  if(/mlék|sýr|smetan|jogurt|máslo|vejce|tvaroh|mozzarel|parmaz/.test(n))return"l";
+  if(/rýže|těstovin|knedlík|chléb|rohlík|pečivo|nudle|tortill|bulk|kuskus|mouk/.test(n))return"p";
+  if(/plechov|konzerv|protlak|fazol|čočk|omáčk|sklenic/.test(n))return"t";
+  if(/koření|sůl|pepř|paprika mletá|kmín|oregano|cukr|ocet|olej|bujón/.test(n))return"s";
+  if(/brambor|cibul|mrkev|paprik|rajč|okurk|zelí|cuket|česnek|salát|citron|jablk|brokolic|špenát|hrášek|lilek|pórek|celer/.test(n))return"z";
+  return"o"}
+function parseIng(txt){return String(txt||"").split(/[;\n]/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s*(\S*)$/);const n=m?m[1]:l;return{n,q:m?+m[2].replace(",","."):1,u:m?(m[3]||"ks"):"ks",c:guessCat(n)}})}
+const ingText=ing=>ing.map(g=>`${g.n} ${String(g.q).replace(".",",")} ${g.u}`).join("; ");
+const BUILT=RAW.map(([id,name,cz,ing,fam])=>({id,name,cz,fam:!!fam,note:"",fav:false,ban:false,ing:ing.split("|").map(x=>{const[n,q,u,c]=x.split(":");return{n,q:+q,u,c}})}));
+
+const st={meat:.5,recipes:BUILT.slice(),plan:null,shop:{},extra:{},ready:false,mode:7,cf:"Vše",swipe:null};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const all=()=>st.recipes;
+const byId=id=>st.recipes.find(r=>r.id===id);
+const favs=()=>st.recipes.filter(r=>r.fav).map(r=>r.id);
+const bans=()=>st.recipes.filter(r=>r.ban).map(r=>r.id);
+const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return"k"+h.toString(36)};
+const num=n=>String(Math.round(n*10)/10).replace(".",",");
+const amt=g=>{if(g.c!=="m"||st.meat===1)return g.q;const q=g.q*st.meat;return g.u==="g"?Math.max(50,Math.round(q/50)*50):Math.max(1,Math.round(q))};
+const fq=(q,u)=>u==="g"&&q>=1000?num(q/1000)+" kg":u==="ml"&&q>=1000?num(q/1000)+" l":num(q)+" "+u;
+const LBL={7:["Po + Út","St + Čt","Pá + So","Ne"],5:["Po + Út","St + Čt","Pá"]};
+const yes=v=>v===true||/^(ano|a|yes|y|1|true|x)$/i.test(String(v||"").trim());
+
+// ---------- napojení na Google tabulku (Apps Script), jinak jen toto zařízení
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem("var-"+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem("var-"+k,JSON.stringify(v))}catch(e){}}};
+(function(){const p=new URLSearchParams(location.search);if(p.get("api")){ls.set("api",p.get("api"));ls.set("key",p.get("k")||"");history.replaceState(null,"",location.pathname+location.hash)}})();
+let API=ls.get("api",""),KEY=ls.get("key","");
+let queue=Promise.resolve(),pending=0;
+function setSync(t){$("sync").textContent=t}
+function apply(d){
+  if(!d||d.error){setSync(d&&d.error==="klic"?"Špatný klíč k tabulce – zkontroluj Nastavení":"Tabulka neodpověděla");return}
+  if(Array.isArray(d.recipes)&&d.recipes.length){
+    st.recipes=d.recipes.filter(r=>r.id&&r.name).map(r=>{const b=BUILT.find(x=>x.id===r.id);return{id:String(r.id),name:String(r.name),cz:String(r.cz||"Jiná"),ing:parseIng(r.ing),note:String(r.note||""),fav:yes(r.fav),ban:yes(r.ban),fam:yes(r.fam)||!!b?.fam,own:!b}});
+  }
+  const s=d.state||{};
+  st.plan=s.plan||null;if(typeof s.meat==="number")st.meat=s.meat;st.shop=s.shop||{};st.extra=s.extra||{};
+  st.ready=true;setSync("Sdílené přes Google tabulku · "+new Date().toLocaleTimeString("cs",{hour:"2-digit",minute:"2-digit"}));
+  if(Array.isArray(d.recipes)&&!d.recipes.length)send({op:"seed",rows:BUILT.map(r=>({id:r.id,name:r.name,cz:r.cz,ing:ingText(r.ing),note:"",fav:"",ban:"",fam:r.fam?"ano":""}))});
+  render();
+}
+function load(){
+  if(!API||pending)return;
+  fetch(API+(API.includes("?")?"&":"?")+"k="+encodeURIComponent(KEY)).then(r=>r.json()).then(d=>{if(!pending)apply(d)}).catch(e=>{console.log(e);setSync("Bez připojení k tabulce – zkus to za chvíli");if(!st.ready){st.ready=true;render()}});
+}
+function send(body){
+  if(!API){localSave();return}
+  pending++;
+  queue=queue.then(()=>fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...body,k:KEY})}).then(r=>r.json()).then(d=>{pending--;if(!pending)apply(d)})).catch(e=>{pending--;console.log(e);setSync("Nepodařilo se uložit – zkontroluj připojení")});
+}
+function localSave(){ls.set("plan",st.plan);ls.set("shop",st.shop);ls.set("extra",st.extra);ls.set("recipes",st.recipes.map(r=>({...r})))}
+function patchRecipe(id,patch){const r=byId(id);if(!r)return;Object.assign(r,patch);const out={};for(const k in patch)out[k]=k==="ing"?ingText(patch.ing):typeof patch[k]==="boolean"?(patch[k]?"ano":""):patch[k];send({op:"recipe",id,patch:out})}
+
+// ---------- obrázky jídel (kreslené SVG)
+const BG={"Česko":"#f6d9c9","Itálie":"#f3e2b8","Maďarsko":"#f7cdbd","Asie":"#f2dcc0","Mexiko":"#f8d6a6","Řecko":"#cfe0ef","Indie":"#f6d3a5","Španělsko":"#f7d7a0","Francie":"#dfe3cc","Amerika":"#f2d3c2"};
+function kind(r){
+  const s=(r.name+" "+r.ing.map(g=>g.n).join(" ")).toLowerCase();
+  if(/burger/.test(s))return"burger";
+  if(/tortill|fajitas|enchilad|gyros|pita/.test(s))return"taco";
+  if(/polévk|vývar/.test(s))return"soup";
+  if(/špaget|penne|lasagn|tortellin|gnocchi|kolínk|těstovin|kritharaki|nudle|šunkofl/.test(r.name.toLowerCase())||/špagety|penne|lasagne|tortellini|kolínka|gnocchi/.test(s))return"pasta";
+  if(/knedlík|halušk|noky/.test(s))return"stew";
+  if(/rýže|rizoto|kuskus|paella/.test(s))return /Asie|Indie/.test(r.cz)?"bowl":"rice";
+  return"roast";
+}
+const plate='<ellipse cx="100" cy="92" rx="78" ry="34" fill="#fff" stroke="#e8ddd0" stroke-width="2"/><ellipse cx="100" cy="90" rx="58" ry="23" fill="#fbf6ef"/>';
+const steam='<g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M78 40c-6-8 6-12 0-20"/><path d="M100 36c-6-8 6-12 0-20"/><path d="M122 40c-6-8 6-12 0-20"/></g>';
+const ART={
+ pasta:plate+'<g fill="none" stroke="#f0c04a" stroke-width="4" stroke-linecap="round"><path d="M64 90c10-14 30-16 40-6s30 8 34-4"/><path d="M70 98c12-10 28-8 36 0s24 6 30-6"/><path d="M76 84c14-12 34-10 44-2"/><path d="M80 104c16 4 30 2 44-6"/></g><ellipse cx="100" cy="86" rx="22" ry="10" fill="#c8361d"/><circle cx="92" cy="84" r="5" fill="#8a2a14"/><circle cx="108" cy="88" r="4" fill="#8a2a14"/><path d="M104 76c6-6 14-4 14-4s-2 8-10 8z" fill="#3f8f45"/>'+steam,
+ rice:plate+'<ellipse cx="86" cy="88" rx="30" ry="14" fill="#fff" stroke="#efe6d6" stroke-width="2"/><g fill="#f4efe4"><circle cx="76" cy="84" r="3"/><circle cx="88" cy="82" r="3"/><circle cx="96" cy="88" r="3"/></g><ellipse cx="122" cy="92" rx="26" ry="13" fill="#e9a33a"/><circle cx="116" cy="90" r="5" fill="#f6e0b8"/><circle cx="128" cy="94" r="5" fill="#f6e0b8"/><circle cx="124" cy="86" r="3" fill="#7bb342"/>'+steam,
+ bowl:'<path d="M42 72h116c0 34-26 52-58 52s-58-18-58-52z" fill="#c8361d"/><path d="M50 78h100" stroke="#fff" stroke-width="3" stroke-dasharray="6 6"/><ellipse cx="100" cy="72" rx="58" ry="14" fill="#fff"/><ellipse cx="100" cy="70" rx="46" ry="9" fill="#e8a33a"/><circle cx="86" cy="68" r="6" fill="#f6e0b8"/><circle cx="108" cy="71" r="6" fill="#f6e0b8"/><circle cx="96" cy="66" r="3" fill="#6ab04c"/><circle cx="118" cy="66" r="3" fill="#6ab04c"/><path d="M128 28l-30 42M140 30l-34 40" stroke="#7a4b2a" stroke-width="4" stroke-linecap="round"/>'+steam,
+ soup:'<path d="M38 70h124c0 36-28 56-62 56s-62-20-62-56z" fill="#fff" stroke="#e8ddd0" stroke-width="2"/><ellipse cx="100" cy="70" rx="62" ry="15" fill="#fff" stroke="#e8ddd0" stroke-width="2"/><ellipse cx="100" cy="71" rx="52" ry="10" fill="#e7a43c"/><g fill="#f08a2c"><circle cx="78" cy="70" r="5"/><circle cx="116" cy="73" r="5"/></g><path d="M88 70c6-4 14 4 22-2" stroke="#f6e7b0" stroke-width="3" fill="none"/><circle cx="100" cy="66" r="3" fill="#4f9a3f"/><circle cx="130" cy="68" r="3" fill="#4f9a3f"/><path d="M150 52l28-30" stroke="#b9b0a4" stroke-width="6" stroke-linecap="round"/>'+steam,
+ stew:plate+'<ellipse cx="88" cy="90" rx="36" ry="16" fill="#c9692b"/><circle cx="80" cy="88" r="7" fill="#7a3a1a"/><circle cx="96" cy="94" r="6" fill="#7a3a1a"/><g fill="#fffaf0" stroke="#e8dcc6" stroke-width="2"><rect x="112" y="74" width="16" height="30" rx="7"/><rect x="126" y="76" width="16" height="30" rx="7"/><rect x="140" y="78" width="16" height="28" rx="7"/></g><circle cx="76" cy="82" r="3" fill="#c8361d"/>'+steam,
+ roast:plate+'<path d="M70 98c-10-14 4-32 22-28 14 3 20 16 30 20l16 2c6-6 14 0 10 6 6 4 0 12-6 8-6 4-12-2-8-8l-16-2c-8 6-36 14-48 2z" fill="#c97a33"/><path d="M76 92c4-8 14-12 24-8" stroke="#e7a04f" stroke-width="4" fill="none" stroke-linecap="round"/><g fill="#f2c94c"><circle cx="128" cy="100" r="8"/><circle cx="144" cy="94" r="7"/><circle cx="58" cy="86" r="7"/></g><circle cx="62" cy="100" r="6" fill="#d9412b"/>'+steam,
+ taco:plate+'<path d="M50 96a50 46 0 0 1 100 0z" fill="#f3c766" stroke="#d9a440" stroke-width="3"/><g fill="#5aa13f"><circle cx="66" cy="80" r="7"/><circle cx="86" cy="70" r="8"/><circle cx="112" cy="70" r="8"/><circle cx="134" cy="80" r="7"/></g><g fill="#d9412b"><circle cx="76" cy="76" r="5"/><circle cx="100" cy="68" r="5"/><circle cx="124" cy="74" r="5"/></g><path d="M58 96a42 34 0 0 1 84 0" fill="#f7d98a"/><circle cx="92" cy="86" r="4" fill="#9b5a2a"/><circle cx="110" cy="88" r="4" fill="#9b5a2a"/>',
+ burger:plate+'<path d="M56 74c0-22 88-22 88 0z" fill="#e3a248"/><g fill="#fff6e0"><ellipse cx="84" cy="62" rx="3" ry="2"/><ellipse cx="104" cy="58" rx="3" ry="2"/><ellipse cx="120" cy="64" rx="3" ry="2"/></g><path d="M52 76c10 6 20-4 30 2s20-4 30 2 22-4 36 0v4H52z" fill="#62b04a"/><rect x="54" y="82" width="92" height="8" rx="3" fill="#d9412b"/><path d="M56 90h88l-8 8H64z" fill="#f2c94c"/><rect x="54" y="96" width="92" height="10" rx="5" fill="#6b3a1f"/><path d="M56 106h88c0 8-10 12-44 12s-44-4-44-12z" fill="#e3a248"/>'
+};
+function art(r){return`<div class="pic" aria-hidden="true"><svg viewBox="0 0 200 140" preserveAspectRatio="xMidYMid slice"><rect width="200" height="140" fill="${BG[r.cz]||"#efe3d3"}"/><g fill="#fff" opacity=".35"><circle cx="20" cy="20" r="14"/><circle cx="184" cy="120" r="20"/><circle cx="176" cy="24" r="6"/></g>${ART[kind(r)]}</svg></div>`}
+
+
+// ---------- výběr
+function monday(){const d=new Date();const wd=(d.getDay()+6)%7;d.setDate(d.getDate()+(wd>=5?7-wd:-wd));return d}
+function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function pickOne(exclude,usedCz){
+  const last=st.plan?.prev||[],fv=favs();
+  const pool=all().filter(r=>!r.ban&&!exclude.includes(r.id));
+  if(!pool.length)return null;
+  const w=pool.map(r=>(r.fam?3:1)*(fv.includes(r.id)?3:1)*(usedCz.includes(r.cz)?.35:1)*(last.includes(r.id)?.15:1));
+  let x=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<pool.length;i++){x-=w[i];if(x<=0)return pool[i].id}
+  return pool[pool.length-1].id;
+}
+let drag=null;
+function startSwipe(){st.swipe={picked:[],seen:[],cur:null};nextCard();renderWeek()}
+function nextCard(){const s=st.swipe,cz=s.picked.map(x=>byId(x)?.cz);s.cur=pickOne(s.picked.concat(s.seen),cz);if(!s.cur){s.seen=[];s.cur=pickOne(s.picked,cz)}}
+function decide(like){
+  const s=st.swipe;if(!s||!s.cur)return;
+  if(like)s.picked.push(s.cur);else s.seen.push(s.cur);
+  if(s.picked.length>=LBL[st.mode].length){commit(s.picked);st.swipe=null;return}
+  nextCard();if(!s.cur){commit(s.picked);st.swipe=null;return}
+  renderWeek();
+}
+function fly(like){const c=$("card");if(!c){decide(like);return}c.style.transition="transform .25s";c.style.transform=`translateX(${like?150:-150}%) rotate(${like?20:-20}deg)`;setTimeout(()=>decide(like),220)}
+function noteLine(r){return r.note?`<div class="nt">Poznámka: ${esc(r.note)}</div>`:""}
+function renderDeck(){
+  const s=st.swipe,n=LBL[st.mode].length,r=s&&byId(s.cur);
+  if(!r){$("deck").innerHTML="";return}
+  $("deck").innerHTML=`<div class="dhead"><span>Vybráno ${s.picked.length} z ${n}</span><span class="slots">${Array.from({length:n},(_,i)=>`<i class="${i<s.picked.length?"on":""}"></i>`).join("")}</span></div>
+  <div id="card">${art(r)}<span class="stamp yes">BERU</span><span class="stamp no">DNES NE</span><div class="body"><h3>${esc(r.name)}</h3><div class="cz">${esc(r.cz)}${r.fam?" · rodinná klasika":""}${r.fav?" · ♥":""}</div><div class="ing">${esc(r.ing.slice(0,5).map(g=>g.n).join(", "))}${r.ing.length>5?"…":""}</div>${noteLine(r)}</div></div>
+  <div class="choice"><button class="no" data-dec="0" type="button" aria-label="Dnes ne">✕</button><button class="yes" data-dec="1" type="button" aria-label="Beru">♥</button></div>
+  <p class="hint">Táhni doprava = beru, doleva = dnes ne · <button class="link" style="width:auto;min-height:0" data-dec="x" type="button">zrušit</button></p>`;
+}
+$("deck").addEventListener("pointerdown",e=>{const c=e.target.closest("#card");if(!c)return;drag={x:e.clientX,dx:0,c};c.style.transition="none";try{c.setPointerCapture(e.pointerId)}catch(_){}});
+$("deck").addEventListener("pointermove",e=>{if(!drag)return;const d=drag.dx=e.clientX-drag.x;drag.c.style.transform=`translateX(${d}px) rotate(${d/18}deg)`;drag.c.querySelector(".yes").style.opacity=Math.max(0,Math.min(1,d/90));drag.c.querySelector(".no").style.opacity=Math.max(0,Math.min(1,-d/90))});
+const endDrag=()=>{if(!drag)return;const{dx,c}=drag;drag=null;if(Math.abs(dx)>90)fly(dx>0);else{c.style.transition="transform .25s";c.style.transform="";c.querySelectorAll(".stamp").forEach(s=>s.style.opacity=0)}};
+$("deck").addEventListener("pointerup",endDrag);$("deck").addEventListener("pointercancel",endDrag);
+addEventListener("keydown",e=>{if(!st.swipe||!$("v-tyden").classList.contains("on"))return;if(e.key==="ArrowRight")fly(true);if(e.key==="ArrowLeft")fly(false)});
+
+function generate(){const n=LBL[st.mode].length,ids=[];for(let i=0;i<n;i++){const id=pickOne(ids,ids.map(x=>byId(x)?.cz));if(id)ids.push(id)}commit(ids)}
+function commit(ids){
+  st.plan={mode:st.mode,ids,start:iso(monday()),prev:st.plan?.ids||[]};
+  st.shop={};
+  const ex={};for(const[k,v]of Object.entries(st.extra))if(!v.done)ex[k]=v;st.extra=ex;
+  send({op:"state",key:"plan",value:st.plan});send({op:"state",key:"shop",value:{}});send({op:"state",key:"extra",value:ex});
+  render();
+}
+function swap(i){const ids=st.plan.ids.slice();const id=pickOne(ids,ids.filter((_,j)=>j!==i).map(x=>byId(x)?.cz));if(!id)return;ids[i]=id;st.plan={...st.plan,ids};send({op:"state",key:"plan",value:st.plan});render()}
+function renderWeek(){
+  document.querySelectorAll("#modes button").forEach(b=>b.classList.toggle("on",+b.dataset.m===st.mode));
+  $("gen").disabled=$("rnd").disabled=!st.ready;
+  renderDeck();
+  $("start").hidden=$("meals").hidden=$("modes").hidden=!!st.swipe;
+  if(st.swipe)return;
+  const p=st.plan;
+  if(p?.start){const d=new Date(p.start+"T12:00");$("weeklbl").textContent="Týden od "+d.getDate()+". "+(d.getMonth()+1)+". · každé jídlo na dva dny"}
+  if(!p||!p.ids?.length){$("meals").innerHTML=st.ready?'<div class="empty">Zatím žádný plán.<br>Klepni na „Vybrat jídla na týden“ a swipuj.</div>':'<div class="empty">Načítám…</div>';return}
+  const lb=LBL[p.mode]||LBL[7];
+  $("meals").innerHTML=p.ids.map((id,i)=>{const r=byId(id);return`<article class="meal">${r?art(r):""}<div class="day">${esc(lb[i]||"")}</div><h3>${esc(r?r.name:"Recept byl smazán")}</h3><div class="cz">${esc(r?r.cz:"")}${r?.fav?" · ♥":""}</div>${r?noteLine(r):""}<div class="acts"><button class="btn" data-sw="${i}" type="button">Vyměnit</button>${r?`<button class="btn" data-sh="${esc(r.id)}" type="button">Suroviny a poznámka</button>`:""}</div></article>`}).join("");
+}
+
+// ---------- nákup
+function items(){
+  const m=new Map();
+  (st.plan?.ids||[]).forEach(id=>{const r=byId(id);if(!r)return;r.ing.forEach(g=>{const k=hash(g.n.toLowerCase()+"|"+g.u);const e=m.get(k)||{k,n:g.n,u:g.u,c:g.c,q:0,from:[]};e.q+=amt(g);if(!e.from.includes(r.name))e.from.push(r.name);m.set(k,e)})});
+  return[...m.values()];
+}
+const extras=()=>Object.entries(st.extra).map(([id,v])=>({id,t:String(v.t||""),done:!!v.done,at:v.at||0})).sort((a,b)=>a.done-b.done||a.at-b.at);
+function renderShop(){
+  document.querySelectorAll("#meat button").forEach(b=>b.classList.toggle("on",+b.dataset.meat===st.meat));
+  const it=items(),ex=extras(),done=it.filter(x=>st.shop[x.k]).length+ex.filter(e=>e.done).length,tot=it.length+ex.length;
+  $("prog").textContent=tot?`Nakoupeno ${done} z ${tot}`:"";
+  if(!tot){$("shop").innerHTML='<div class="empty">Seznam je prázdný. Nejdřív si vyber jídla na týden.</div>';return}
+  let h="";
+  for(const c of Object.keys(CATS)){
+    const g=it.filter(x=>x.c===c).sort((a,b)=>(!!st.shop[a.k]-!!st.shop[b.k])||a.n.localeCompare(b.n,"cs"));
+    if(!g.length)continue;
+    h+=`<div class="grp"><h4>${CATS[c]}</h4>`+g.map(x=>`<div class="it${st.shop[x.k]?" done":""}"><input type="checkbox" id="c-${x.k}" data-k="${x.k}"${st.shop[x.k]?" checked":""}><label for="c-${x.k}"><span>${esc(x.n)}<span class="from">${esc(x.from.join(", "))}</span></span><span class="q">${esc(fq(x.q,x.u))}</span></label></div>`).join("")+"</div>";
+  }
+  if(ex.length)h+=`<div class="grp"><h4>Vlastní položky</h4>`+ex.map(e=>`<div class="it${e.done?" done":""}"><input type="checkbox" id="e-${esc(e.id)}" data-e="${esc(e.id)}"${e.done?" checked":""}><label for="e-${esc(e.id)}"><span>${esc(e.t)}</span></label><button class="x" data-del="${esc(e.id)}" type="button" aria-label="Smazat">×</button></div>`).join("")+"</div>";
+  $("shop").innerHTML=h;
+}
+function shopText(){
+  const it=items().filter(x=>!st.shop[x.k]);let t="Nákup:\n";
+  for(const c of Object.keys(CATS)){const g=it.filter(x=>x.c===c);if(g.length)t+="\n"+CATS[c].split(" –")[0]+"\n"+g.map(x=>"– "+x.n+" "+fq(x.q,x.u)).join("\n")+"\n"}
+  const ex=extras().filter(e=>!e.done);if(ex.length)t+="\nOstatní\n"+ex.map(e=>"– "+e.t).join("\n");
+  return t;
+}
+
+// ---------- recepty
+function renderRecipes(){
+  const opts=["Vše","♥ Oblíbené","S poznámkou"].concat(CUIS.filter(c=>all().some(r=>r.cz===c)));
+  $("cfil").innerHTML=opts.map(c=>`<button type="button" data-cf="${esc(c)}" class="${c===st.cf?"on":""}">${esc(c)}</button>`).join("");
+  const s=$("q").value.trim().toLowerCase();
+  const list=all().filter(r=>(st.cf==="Vše"||(st.cf==="♥ Oblíbené"?r.fav||r.fam:st.cf==="S poznámkou"?!!r.note:r.cz===st.cf))&&(!s||r.name.toLowerCase().includes(s)||r.note.toLowerCase().includes(s)||r.ing.some(g=>g.n.toLowerCase().includes(s)))).sort((a,b)=>a.name.localeCompare(b.name,"cs"));
+  $("rlist").innerHTML=list.length?list.map(r=>`<div class="rc${r.ban?" ban":""}"><div class="n" data-sh="${esc(r.id)}"><b>${esc(r.name)}</b><span class="cz">${esc(r.cz)}${r.fam?" · rodinná klasika":""}${r.own?" · vlastní":""}${r.note?" · má poznámku":""}</span></div><button class="ic${r.fav?" on":""}" data-fav="${esc(r.id)}" type="button" aria-label="Oblíbené">${r.fav?"♥":"♡"}</button><button class="ic${r.ban?" on":""}" data-ban="${esc(r.id)}" type="button">${r.ban?"Vrátit":"Vynechat"}</button></div>`).join(""):'<div class="empty">Nic nenalezeno.</div>';
+}
+function showRecipe(id){
+  const r=byId(id);if(!r)return;
+  $("sheetc").innerHTML=`${art(r).replace('class="pic"','class="pic" style="height:150px;border-radius:14px;overflow:hidden;margin-bottom:14px"')}<h2>${esc(r.name)}</h2><div class="cz">${esc(r.cz)} · množství na 2 dny pro rodinu${st.meat<1?" · masa "+(st.meat===.5?"polovina":"¾"):""}</div><ul>${r.ing.map(g=>`<li><span>${esc(g.n)}</span><span>${esc(fq(amt(g),g.u))}</span></li>`).join("")}</ul>
+  <label class="nl" for="note">Poznámka – co jsme upravili, co přidat příště</label><textarea id="note" placeholder="např. víc papriky, místo rýže brambory">${esc(r.note)}</textarea>
+  <div class="acts"><button class="btn" data-savenote="${esc(r.id)}" type="button">Uložit poznámku</button>${r.own?`<button class="btn" data-rm="${esc(r.id)}" type="button">Smazat recept</button>`:""}</div>
+  <button class="big" id="closesh" type="button" style="margin-top:14px">Zavřít</button>`;
+  $("sheet").classList.add("on");
+}
+
+// ---------- nastavení
+function renderSettings(){
+  $("api").value=API;$("apikey").value=KEY;
+  const link=API?location.origin+location.pathname+"?api="+encodeURIComponent(API)+"&k="+encodeURIComponent(KEY):"";
+  $("share").textContent=link||"Nejdřív vlož adresu tabulky a klíč.";
+  $("copylink").hidden=!link;
+}
+
+function route(){const v=["tyden","nakup","recepty","nastaveni"].includes(location.hash.slice(1))?location.hash.slice(1):"tyden";document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));if(v==="nastaveni")renderSettings()}
+function render(){renderWeek();renderShop();renderRecipes()}
+
+// ---------- události
+$("own-cz").innerHTML=CUIS.map(c=>`<option>${c}</option>`).join("");
+function copy(btn,text,label){navigator.clipboard.writeText(text).then(()=>{btn.textContent="Zkopírováno ✓";setTimeout(()=>btn.textContent=label,1800)},()=>{btn.textContent="Nejde kopírovat"})}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("button,[data-sh]");if(!t)return;const d=t.dataset;
+  if(d.meat){st.meat=+d.meat;send({op:"state",key:"meat",value:st.meat});ls.set("meat",st.meat);render()}
+  else if(d.m){st.mode=+d.m;ls.set("mode",st.mode);renderWeek()}
+  else if(t.id==="gen")startSwipe();
+  else if(t.id==="rnd")generate();
+  else if(d.dec){if(d.dec==="x"){st.swipe=null;renderWeek()}else fly(d.dec==="1")}
+  else if(d.sw)swap(+d.sw);
+  else if(d.savenote){patchRecipe(d.savenote,{note:$("note").value.trim()});t.textContent="Uloženo ✓";render()}
+  else if(d.sh)showRecipe(d.sh);
+  else if(t.id==="closesh")$("sheet").classList.remove("on");
+  else if(d.fav){const r=byId(d.fav);patchRecipe(d.fav,{fav:!r.fav});render()}
+  else if(d.ban){const r=byId(d.ban);patchRecipe(d.ban,{ban:!r.ban});render()}
+  else if(d.cf){st.cf=d.cf;renderRecipes()}
+  else if(d.rm){st.recipes=st.recipes.filter(r=>r.id!==d.rm);send({op:"delrecipe",id:d.rm});$("sheet").classList.remove("on");render()}
+  else if(d.del){const ex={...st.extra};delete ex[d.del];st.extra=ex;send({op:"merge",key:"extra",field:d.del,value:null});renderShop()}
+  else if(t.id==="copy")copy(t,shopText(),"Kopírovat seznam");
+  else if(t.id==="copylink")copy(t,$("share").textContent,"Kopírovat odkaz");
+});
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("on")});
+document.addEventListener("change",e=>{
+  const d=e.target.dataset;
+  if(d.k){const on=e.target.checked;st.shop={...st.shop};if(on)st.shop[d.k]=true;else delete st.shop[d.k];send({op:"merge",key:"shop",field:d.k,value:on?true:null});renderShop()}
+  if(d.e){const x=st.extra[d.e];if(x){const v={...x,done:e.target.checked};st.extra={...st.extra,[d.e]:v};send({op:"merge",key:"extra",field:d.e,value:v});renderShop()}}
+});
+$("addf").addEventListener("submit",e=>{e.preventDefault();const t=$("newitem").value.trim();if(!t)return;const id="x"+Date.now().toString(36),v={t,done:false,at:Date.now()};st.extra={...st.extra,[id]:v};send({op:"merge",key:"extra",field:id,value:v});$("newitem").value="";renderShop()});
+$("ownf").addEventListener("submit",e=>{e.preventDefault();const name=$("own-name").value.trim(),ing=parseIng($("own-ing").value);if(!name||!ing.length)return;const r={id:"own-"+Date.now().toString(36),name,cz:$("own-cz").value,ing,note:"",fav:false,ban:false,fam:false,own:true};st.recipes=st.recipes.concat(r);send({op:"recipe",id:r.id,patch:{name:r.name,cz:r.cz,ing:ingText(ing)}});$("own-name").value="";$("own-ing").value="";e.target.closest("details").open=false;st.cf="Vše";render()});
+$("setf").addEventListener("submit",e=>{e.preventDefault();API=$("api").value.trim();KEY=$("apikey").value.trim();ls.set("api",API);ls.set("key",KEY);renderSettings();setSync("Připojuji…");st.ready=false;load()});
+$("q").addEventListener("input",renderRecipes);
+addEventListener("hashchange",route);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")load()});
+setInterval(()=>{if(document.visibilityState==="visible"&&!st.swipe)load()},30000);
+
+// ---------- start
+st.mode=ls.get("mode",7);
+route();
+if(API){setSync("Načítám z tabulky…");render();load()}
+else{
+  const saved=ls.get("recipes",null);if(Array.isArray(saved)&&saved.length)st.recipes=saved;
+  st.plan=ls.get("plan",null);st.meat=ls.get("meat",.5);st.shop=ls.get("shop",{});st.extra=ls.get("extra",{});
+  if(Array.isArray(st.extra))st.extra={};
+  st.ready=true;setSync("Uloženo jen v tomto telefonu – sdílení zapneš v Nastavení");render();
+}
+}
+</script>
+</body>
+</html>
