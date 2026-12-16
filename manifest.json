@@ -2,7 +2,6 @@
   "name": "Vařečka",
   "short_name": "Vařečka",
   "lang": "cs",
-  "start_url": "./",
   "display": "standalone",
   "background_color": "#fffaf3",
   "theme_color": "#c8361d",

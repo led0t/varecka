@@ -32,9 +32,9 @@ header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-
 header h1{margin:0;font-size:36px;line-height:1.05;font-weight:700}
 header p{margin:6px 0 0;opacity:.9}
 #sync{font-size:13px;opacity:.85;margin-top:4px}
-header .wrap{position:relative}.gear{position:absolute;right:16px;top:4px;color:#fff;font-size:14px;text-decoration:underline;padding:8px 0}
+header .wrap{position:relative}.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.srow #sync{margin:0}.refresh{flex:none;background:#fff2;color:#fff;border:1px solid #fff8;border-radius:999px;padding:6px 14px;min-height:36px;font-size:14px;font-weight:500}.gear{position:absolute;right:16px;top:4px;color:#fff;font-size:14px;text-decoration:underline;padding:8px 0}
 </style>
-<header><div class="wrap"><a class="gear" href="#nastaveni">Nastavení</a><h1>Vařečka</h1><p id="weeklbl">Obědy na týden, každé jídlo na dva dny</p><div id="sync">Načítám…</div></div></header>
+<header><div class="wrap"><a class="gear" href="#nastaveni">Nastavení</a><h1>Vařečka</h1><p id="weeklbl">Obědy na týden, každé jídlo na dva dny</p><div class="srow"><div id="sync">Načítám…</div><button class="refresh" id="refresh" type="button">↻ Obnovit</button></div></div></header>
 
 <style>
 main{padding-top:18px}
@@ -250,7 +250,7 @@ const yes=v=>v===true||/^(ano|a|yes|y|1|true|x)$/i.test(String(v||"").trim());
 
 // ---------- napojení na Google tabulku (Apps Script), jinak jen toto zařízení
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem("var-"+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem("var-"+k,JSON.stringify(v))}catch(e){}}};
-(function(){const p=new URLSearchParams(location.search);if(p.get("api")){ls.set("api",p.get("api"));ls.set("key",p.get("k")||"");history.replaceState(null,"",location.pathname+location.hash)}})();
+(function(){const p=new URLSearchParams(location.search);if(p.get("api")){ls.set("api",p.get("api"));ls.set("key",p.get("k")||"")}})();
 let API=ls.get("api",""),KEY=ls.get("key","");
 let queue=Promise.resolve(),pending=0;
 function setSync(t){$("sync").textContent=t}
@@ -427,6 +427,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-sh]");if(!t)return;const d=t.dataset;
   if(d.meat){st.meat=+d.meat;send({op:"state",key:"meat",value:st.meat});ls.set("meat",st.meat);render()}
   else if(d.m){st.mode=+d.m;ls.set("mode",st.mode);renderWeek()}
+  else if(t.id==="refresh"){if(!API){setSync("Není připojená tabulka – otevři Vařečku přes odkaz s klíčem");return}setSync("Obnovuji…");pending=0;load()}
   else if(t.id==="gen")startSwipe();
   else if(t.id==="rnd")generate();
   else if(d.dec){if(d.dec==="x"){st.swipe=null;renderWeek()}else fly(d.dec==="1")}
@@ -464,7 +465,7 @@ else{
   const saved=ls.get("recipes",null);if(Array.isArray(saved)&&saved.length)st.recipes=saved;
   st.plan=ls.get("plan",null);st.meat=ls.get("meat",.5);st.shop=ls.get("shop",{});st.extra=ls.get("extra",{});
   if(Array.isArray(st.extra))st.extra={};
-  st.ready=true;setSync("Uloženo jen v tomto telefonu – sdílení zapneš v Nastavení");render();
+  st.ready=true;setSync("⚠ Nepřipojeno k tabulce – data jen v tomto telefonu");render();
 }
 }
 </script>
