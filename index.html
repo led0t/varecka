@@ -75,6 +75,7 @@ main{padding-top:18px}
 .wbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:3px}.wbar i{display:block;height:100%;border-radius:5px}.b0{background:#3aa35c}.b1{background:#e8a92c}.b2{background:var(--red)}
 .wk-k{text-align:right;color:var(--mute);font-size:13px}.wmsg{margin:12px 0 8px;font-weight:500}
 .rc .nb{margin:0 4px 0 0}
+.cnt{font-weight:500;color:var(--mute);font-size:13px;margin-left:4px}
 .meal>.nb,.meal>.nt,.meal>.acts,.meal>h3,.meal>.cz{grid-column:2}.meal>.nb{justify-self:start}.meal .day{grid-row:span 5;align-self:start;min-height:64px}
 .nt{font-size:14px;font-style:italic;color:var(--redink);margin-top:6px}
 .nl{display:block;font-size:14px;color:var(--mute);margin-top:4px}
@@ -107,6 +108,7 @@ main{padding-top:18px}
 .from{font-size:12px;color:var(--mute);display:block;text-decoration:none}
 </style>
 <section class="view" id="v-nakup">
+  <div class="seg" id="smode"><button data-smode="c" type="button">Dohromady</button><button data-smode="r" type="button">Po receptech</button></div>
   <div class="seg" id="meat" aria-label="Kolik masa"><button data-meat="0.5" type="button">Masa ½</button><button data-meat="0.75" type="button">¾</button><button data-meat="1" type="button">Masa celé</button></div>
   <div class="bar"><span class="prog" id="prog"></span><button class="btn" id="copy" type="button">Kopírovat seznam</button></div>
   <form class="add" id="addf"><input id="newitem" placeholder="Přidat vlastní položku…" autocomplete="off"><button class="btn" type="submit">Přidat</button></form>
@@ -405,32 +407,50 @@ function renderWeek(){
 }
 
 // ---------- nákup
+const rkey=(id,g)=>hash(id+"|"+g.n.toLowerCase()+"|"+g.u),ckey=g=>hash(g.n.toLowerCase()+"|"+g.u);
 function items(){
   const m=new Map();
-  (st.plan?.ids||[]).forEach(id=>{const r=byId(id);if(!r)return;r.ing.forEach(g=>{const k=hash(g.n.toLowerCase()+"|"+g.u);const e=m.get(k)||{k,n:g.n,u:g.u,c:g.c,q:0,from:[]};e.q+=amt(g);if(!e.from.includes(r.name))e.from.push(r.name);m.set(k,e)})});
+  (st.plan?.ids||[]).forEach(id=>{const r=byId(id);if(!r)return;r.ing.forEach(g=>{const k=ckey(g);const e=m.get(k)||{k,n:g.n,u:g.u,c:g.c,q:0,from:[],parts:[]};e.q+=amt(g);if(!e.from.includes(r.name))e.from.push(r.name);e.parts.push(rkey(id,g));m.set(k,e)})});
   return[...m.values()];
 }
+const doneC=x=>!!st.shop[x.k]||x.parts.every(k=>st.shop[k]);
+function perRecipe(){
+  const p=st.plan;if(!p)return[];const lb=LBL[p.mode]||LBL[7];
+  return(p.ids||[]).map((id,i)=>{const r=byId(id);return r&&{i,r,day:lb[i]||"",its:r.ing.map(g=>({k:rkey(id,g),ck:ckey(g),n:g.n,u:g.u,c:g.c,q:amt(g)}))}}).filter(Boolean);
+}
+const doneR=y=>!!st.shop[y.k]||!!st.shop[y.ck];
 const extras=()=>Object.entries(st.extra).map(([id,v])=>({id,t:String(v.t||""),done:!!v.done,at:v.at||0})).sort((a,b)=>a.done-b.done||a.at-b.at);
+function row(id,done,attrs,name,sub,q){return`<div class="it${done?" done":""}"><input type="checkbox" id="${id}" ${attrs}${done?" checked":""}><label for="${id}"><span>${esc(name)}${sub?`<span class="from">${esc(sub)}</span>`:""}</span><span class="q">${esc(q)}</span></label></div>`}
 function renderShop(){
   document.querySelectorAll("#meat button").forEach(b=>b.classList.toggle("on",+b.dataset.meat===st.meat));
-  const it=items(),ex=extras(),done=it.filter(x=>st.shop[x.k]).length+ex.filter(e=>e.done).length,tot=it.length+ex.length;
+  document.querySelectorAll("#smode button").forEach(b=>b.classList.toggle("on",b.dataset.smode===st.smode));
+  const ex=extras();let h="",done=0,tot=0;
+  if(st.smode==="r"){
+    const rs=perRecipe();
+    rs.forEach(x=>{const its=x.its.slice().sort((a,b)=>doneR(a)-doneR(b));const d=its.filter(doneR).length;done+=d;tot+=its.length;
+      h+=`<div class="grp"><h4>${esc(x.day)} · ${esc(x.r.name)} <span class="cnt">${d}/${its.length}</span></h4>`+its.map(y=>row("r-"+y.k,doneR(y),`data-rk="${y.k}" data-ck="${y.ck}"`,y.n,"",fq(y.q,y.u))).join("")+"</div>"});
+  }else{
+    const it=items();done=it.filter(doneC).length;tot=it.length;
+    for(const c of Object.keys(CATS)){
+      const g=it.filter(x=>x.c===c).sort((a,b)=>(doneC(a)-doneC(b))||a.n.localeCompare(b.n,"cs"));
+      if(!g.length)continue;
+      h+=`<div class="grp"><h4>${CATS[c]}</h4>`+g.map(x=>row("c-"+x.k,doneC(x),`data-k="${x.k}" data-parts="${x.parts.join(",")}"`,x.n,x.from.join(", "),fq(x.q,x.u))).join("")+"</div>";
+    }
+  }
+  done+=ex.filter(e=>e.done).length;tot+=ex.length;
   $("prog").textContent=tot?`Nakoupeno ${done} z ${tot}`:"";
   if(!tot){$("shop").innerHTML='<div class="empty">Seznam je prázdný. Nejdřív si vyber jídla na týden.</div>';return}
-  let h="";
-  for(const c of Object.keys(CATS)){
-    const g=it.filter(x=>x.c===c).sort((a,b)=>(!!st.shop[a.k]-!!st.shop[b.k])||a.n.localeCompare(b.n,"cs"));
-    if(!g.length)continue;
-    h+=`<div class="grp"><h4>${CATS[c]}</h4>`+g.map(x=>`<div class="it${st.shop[x.k]?" done":""}"><input type="checkbox" id="c-${x.k}" data-k="${x.k}"${st.shop[x.k]?" checked":""}><label for="c-${x.k}"><span>${esc(x.n)}<span class="from">${esc(x.from.join(", "))}</span></span><span class="q">${esc(fq(x.q,x.u))}</span></label></div>`).join("")+"</div>";
-  }
   if(ex.length)h+=`<div class="grp"><h4>Vlastní položky</h4>`+ex.map(e=>`<div class="it${e.done?" done":""}"><input type="checkbox" id="e-${esc(e.id)}" data-e="${esc(e.id)}"${e.done?" checked":""}><label for="e-${esc(e.id)}"><span>${esc(e.t)}</span></label><button class="x" data-del="${esc(e.id)}" type="button" aria-label="Smazat">×</button></div>`).join("")+"</div>";
   $("shop").innerHTML=h;
 }
 function shopText(){
-  const it=items().filter(x=>!st.shop[x.k]);let t="Nákup:\n";
-  for(const c of Object.keys(CATS)){const g=it.filter(x=>x.c===c);if(g.length)t+="\n"+CATS[c].split(" –")[0]+"\n"+g.map(x=>"– "+x.n+" "+fq(x.q,x.u)).join("\n")+"\n"}
+  let t="Nákup:\n";
+  if(st.smode==="r"){perRecipe().forEach(x=>{const its=x.its.filter(y=>!doneR(y));if(its.length)t+="\n"+x.day+" – "+x.r.name+"\n"+its.map(y=>"– "+y.n+" "+fq(y.q,y.u)).join("\n")+"\n"})}
+  else{const it=items().filter(x=>!doneC(x));for(const c of Object.keys(CATS)){const g=it.filter(x=>x.c===c);if(g.length)t+="\n"+CATS[c].split(" –")[0]+"\n"+g.map(x=>"– "+x.n+" "+fq(x.q,x.u)).join("\n")+"\n"}}
   const ex=extras().filter(e=>!e.done);if(ex.length)t+="\nOstatní\n"+ex.map(e=>"– "+e.t).join("\n");
   return t;
 }
+
 
 // ---------- recepty
 function renderRecipes(){
@@ -465,7 +485,8 @@ $("own-cz").innerHTML=CUIS.map(c=>`<option>${c}</option>`).join("");
 function copy(btn,text,label){navigator.clipboard.writeText(text).then(()=>{btn.textContent="Zkopírováno ✓";setTimeout(()=>btn.textContent=label,1800)},()=>{btn.textContent="Nejde kopírovat"})}
 document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-sh]");if(!t)return;const d=t.dataset;
-  if(d.meat){st.meat=+d.meat;send({op:"state",key:"meat",value:st.meat});ls.set("meat",st.meat);render()}
+  if(d.smode){st.smode=d.smode;ls.set("smode",st.smode);renderShop()}
+  else if(d.meat){st.meat=+d.meat;send({op:"state",key:"meat",value:st.meat});ls.set("meat",st.meat);render()}
   else if(d.m){st.mode=+d.m;ls.set("mode",st.mode);renderWeek()}
   else if(t.id==="refresh"){if(!API){setSync("Není připojená tabulka – otevři Vařečku přes odkaz s klíčem");return}setSync("Obnovuji…");pending=0;load()}
   else if(t.id==="gen")startSwipe();
@@ -487,7 +508,9 @@ document.addEventListener("click",e=>{
 $("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("on")});
 document.addEventListener("change",e=>{
   const d=e.target.dataset;
-  if(d.k){const on=e.target.checked;st.shop={...st.shop};if(on)st.shop[d.k]=true;else delete st.shop[d.k];send({op:"merge",key:"shop",field:d.k,value:on?true:null});renderShop()}
+  const setK=(k,on)=>{if(on)st.shop[k]=true;else delete st.shop[k];send({op:"merge",key:"shop",field:k,value:on?true:null})};
+  if(d.k){const on=e.target.checked;st.shop={...st.shop};setK(d.k,on);if(!on)(d.parts||"").split(",").filter(k=>k&&st.shop[k]).forEach(k=>setK(k,false));renderShop()}
+  if(d.rk){const on=e.target.checked;st.shop={...st.shop};setK(d.rk,on);if(!on&&st.shop[d.ck])setK(d.ck,false);renderShop()}
   if(d.e){const x=st.extra[d.e];if(x){const v={...x,done:e.target.checked};st.extra={...st.extra,[d.e]:v};send({op:"merge",key:"extra",field:d.e,value:v});renderShop()}}
 });
 $("addf").addEventListener("submit",e=>{e.preventDefault();const t=$("newitem").value.trim();if(!t)return;const id="x"+Date.now().toString(36),v={t,done:false,at:Date.now()};st.extra={...st.extra,[id]:v};send({op:"merge",key:"extra",field:id,value:v});$("newitem").value="";renderShop()});
@@ -499,7 +522,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 setInterval(()=>{if(document.visibilityState==="visible"&&!st.swipe)load()},30000);
 
 // ---------- start
-st.mode=ls.get("mode",7);
+st.mode=ls.get("mode",7);st.smode=ls.get("smode","c");
 route();
 if(API){setSync("Načítám z tabulky…");render();load()}
 else{
